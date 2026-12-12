@@ -1,0 +1,148 @@
+/** Shared Web Audio context, buses and the small set of synth voices that both music and effects are built from. */
+export class AudioEngine {
+  ctx: AudioContext | null = null;
+  master!: GainNode;
+  musicBus!: GainNode;
+  sfxBus!: GainNode;
+  private noise!: AudioBuffer;
+  private volumes = { master: 0.8, music: 0.6, sfx: 0.9 };
+  private suspendedByPage = false;
+
+  get ready(): boolean {
+    return !!this.ctx && this.ctx.state === 'running';
+  }
+
+  get now(): number {
+    return this.ctx ? this.ctx.currentTime : 0;
+  }
+
+  /** Must run inside a user gesture: browsers block audio until then. */
+  unlock(): void {
+    if (!this.ctx) {
+      const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!Ctor) return;
+      this.ctx = new Ctor({ latencyHint: 'interactive' });
+      const ctx = this.ctx;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.2;
+      this.master = ctx.createGain();
+      this.musicBus = ctx.createGain();
+      this.sfxBus = ctx.createGain();
+      this.musicBus.connect(this.master);
+      this.sfxBus.connect(this.master);
+      this.master.connect(comp);
+      comp.connect(ctx.destination);
+      const len = ctx.sampleRate;
+      this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = this.noise.getChannelData(0);
+      let seed = 1234567;
+      for (let i = 0; i < len; i++) {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        data[i] = (seed / 0x7fffffff) * 2 - 1;
+      }
+      this.applyVolumes();
+    }
+    if (this.ctx.state === 'suspended' && !this.suspendedByPage) void this.ctx.resume();
+  }
+
+  setVolumes(v: { master: number; music: number; sfx: number }): void {
+    this.volumes = { ...v };
+    this.applyVolumes();
+  }
+
+  private applyVolumes(): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    // Squared so the slider feels even to the ear.
+    this.master.gain.setTargetAtTime(this.volumes.master ** 2, t, 0.03);
+    this.musicBus.gain.setTargetAtTime(this.volumes.music ** 2 * 0.55, t, 0.03);
+    this.sfxBus.gain.setTargetAtTime(this.volumes.sfx ** 2, t, 0.03);
+  }
+
+  pageHidden(hidden: boolean): void {
+    this.suspendedByPage = hidden;
+    if (!this.ctx) return;
+    if (hidden) void this.ctx.suspend();
+    else void this.ctx.resume();
+  }
+
+  env(g: GainNode, t: number, peak: number, attack: number, decay: number): void {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+  }
+
+  osc(
+    out: AudioNode,
+    t: number,
+    type: OscillatorType,
+    freq: number,
+    peak: number,
+    attack: number,
+    decay: number,
+    opts: { to?: number; glide?: number; detune?: number; filter?: { type: BiquadFilterType; freq: number; q?: number; to?: number } } = {},
+  ): void {
+    const ctx = this.ctx!;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (opts.detune) o.detune.value = opts.detune;
+    if (opts.to) o.frequency.exponentialRampToValueAtTime(Math.max(1, opts.to), t + (opts.glide ?? decay));
+    let node: AudioNode = o;
+    if (opts.filter) {
+      const f = ctx.createBiquadFilter();
+      f.type = opts.filter.type;
+      f.frequency.setValueAtTime(opts.filter.freq, t);
+      if (opts.filter.to) f.frequency.exponentialRampToValueAtTime(opts.filter.to, t + attack + decay);
+      f.Q.value = opts.filter.q ?? 0.7;
+      o.connect(f);
+      node = f;
+    }
+    node.connect(g);
+    g.connect(out);
+    this.env(g, t, peak, attack, decay);
+    o.start(t);
+    o.stop(t + attack + decay + 0.05);
+  }
+
+  noiseBurst(
+    out: AudioNode,
+    t: number,
+    peak: number,
+    attack: number,
+    decay: number,
+    filter: { type: BiquadFilterType; freq: number; q?: number; to?: number },
+    rate = 1,
+  ): void {
+    const ctx = this.ctx!;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noise;
+    src.playbackRate.value = rate;
+    const f = ctx.createBiquadFilter();
+    f.type = filter.type;
+    f.frequency.setValueAtTime(filter.freq, t);
+    if (filter.to) f.frequency.exponentialRampToValueAtTime(filter.to, t + attack + decay);
+    f.Q.value = filter.q ?? 0.8;
+    const g = ctx.createGain();
+    src.connect(f);
+    f.connect(g);
+    g.connect(out);
+    this.env(g, t, peak, attack, decay);
+    const offset = Math.random() * 0.8;
+    src.start(t, offset);
+    src.stop(t + attack + decay + 0.05);
+  }
+
+  /** Struck metal or glass: a few inharmonic partials decaying at different rates. */
+  bell(out: AudioNode, t: number, freq: number, peak: number, decay: number, partials: number[] = [1, 2.76, 5.4]): void {
+    partials.forEach((ratio, i) => {
+      this.osc(out, t, 'sine', freq * ratio, peak / (1 + i * 1.6), 0.002, decay / (1 + i * 0.7));
+    });
+  }
+}
+
+export const engine = new AudioEngine();
