@@ -39,7 +39,8 @@ const MOOD_TRACK: Record<MusicMood, TrackId> = {
   normal: 'normal', calm: 'calm', intense: 'intense', boss: 'boss', gold: 'gold', mystery: 'mystery',
 };
 
-const PARTICLE_COUNT = { hit: 7, break: 34 };
+const LEVELS_BACK_ON_MISS = 3;
+const PARTICLE_COUNT = { hit: 11, break: 52 };
 
 export class PlayScene extends Phaser.Scene {
   private tex!: TextureCache;
@@ -68,11 +69,15 @@ export class PlayScene extends Phaser.Scene {
   private run?: RunState;
   private director?: GameDirector;
   private spec?: LevelSpec;
+  /** Levels already built this run with the score and coins at their start, so a miss can step back. */
+  private levelLog = new Map<number, { spec: LevelSpec; score: number; coins: number }>();
   private sim?: LevelSim;
   private target?: TargetView;
   private flying = new Map<number, Phaser.GameObjects.Image>();
   private ready?: Phaser.GameObjects.Image;
   private debris: Debris[] = [];
+  private rings: Phaser.GameObjects.Graphics[] = [];
+  private streakGfx?: Phaser.GameObjects.Graphics;
   private emitters = new Map<string, Phaser.GameObjects.Particles.ParticleEmitter>();
   private popups: Phaser.GameObjects.Text[] = [];
   private simTarget = 0;
@@ -261,10 +266,12 @@ export class PlayScene extends Phaser.Scene {
       level = resume.level;
     }
     this.director = new GameDirector(seed, this.rules, req.practice as PracticeSetup | undefined);
+    this.levelLog.clear();
     this.run = new RunState(this.rules, seed);
     if (resume) {
       this.run.score = resume.score;
       this.run.coins = resume.coins;
+      this.run.coinsBanked = resume.coins;
       this.run.focusCharges = resume.focusCharges;
       this.run.bestCombo = resume.bestCombo;
       this.run.perfects = resume.perfects;
@@ -277,15 +284,21 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private restartRun(): void {
-    if (this.run && this.state !== 'over') this.finishRun(false);
+    if (this.run && this.spec && this.state !== 'over') {
+      this.startLevel(this.spec.index, true);
+      return;
+    }
     bus.emit('run:start', { mode: this.modeId, practice: this.director?.practice });
   }
 
-  private startLevel(n: number): void {
+  private startLevel(n: number, retry = false, title = t('tryAgain')): void {
     const run = this.run!;
-    const spec = this.director!.build(n);
+    const logged = this.levelLog.get(n);
+    const spec = logged ? logged.spec : this.director!.build(n);
     this.spec = spec;
+    if (retry && logged) run.rewindTo(logged.score, logged.coins);
     run.startLevel(spec);
+    if (!logged) this.levelLog.set(n, { spec, score: run.score, coins: run.coins });
     if (this.modeId !== 'practice') {
       saves.profile.activeRun = {
         mode: this.modeId, seed: run.seed, level: n, score: run.score, coins: run.coins, focusCharges: run.focusCharges,
@@ -317,7 +330,10 @@ export class PlayScene extends Phaser.Scene {
     });
 
     const event = spec.eventId ? EVENT_BY_ID[spec.eventId] : undefined;
-    if (spec.bossId) {
+    if (retry) {
+      this.showBanner(title, `${t('level')} ${spec.index}`);
+      playSfx('levelIn');
+    } else if (spec.bossId) {
       this.showBanner(tl(BOSS_BY_ID[spec.bossId].name), t('bossIncoming').toUpperCase());
       playSfx('bossIntro');
       vibrate([20, 40, 20]);
@@ -447,9 +463,15 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private quitToMenu(): void {
-    if (this.run && (this.state === 'paused' || this.state === 'over')) {
-      // The checkpoint taken at level start stays, so Continue restarts this level.
-      if (this.state === 'over') saves.profile.activeRun = undefined;
+    if (this.run && this.state === 'over') {
+      saves.profile.activeRun = undefined;
+      saves.save();
+    } else if (this.run) {
+      // Records count what was banked at the start of this level; Continue replays the level from there.
+      const checkpoint = saves.profile.activeRun;
+      this.run.rewindLevel();
+      commitRun(saves.profile, this.run, this.modeId, (performance.now() - this.runStart) / 1000, this.dailyKey);
+      if (checkpoint) saves.profile.activeRun = checkpoint;
       saves.save();
     }
     this.run = undefined;
@@ -617,6 +639,7 @@ export class PlayScene extends Phaser.Scene {
           if (!img.parentContainer) this.flyLayer.add(img);
           this.flying.set(ev.id, img);
           this.ready = undefined;
+          this.streak(TARGET_X, sim.layout.launchY, sim.layout.impactY);
           this.spawnReady();
           const def = KNIFE_BY_ID[this.knifeId];
           playSfx(def && def.trail ? 'throwRare' : 'throw', { pitch: def?.pitch ?? 1 });
@@ -630,6 +653,9 @@ export class PlayScene extends Phaser.Scene {
           this.target?.hit(sim.layout.direction < 0);
           const p = this.impactPoint();
           this.burst(material.particle, material.colors, p.x, p.y, PARTICLE_COUNT.hit, sim.layout.direction < 0 ? -90 : 90, 70);
+          this.burst('puff', ['#F4E6C9', material.colors[2] ?? '#F4E6C9', '#F4E6C9'], p.x, p.y, 4, sim.layout.direction < 0 ? 90 : -90, 160);
+          this.ring(p.x, p.y, ev.perfect ? 0xe9b949 : 0xf4e6c9, ev.perfect ? 1.5 : 0.9, ev.perfect ? 5 : 3);
+          if (ev.perfect) this.ring(p.x, p.y, 0xf4e6c9, 2.1, 2);
           playSfx(hitSfx(material.hit), { pitch: 1 + Math.min(run.combo, 30) * 0.004 });
           if (run.combo >= 3) playSfx('combo', { step: run.combo - 3, gain: 0.7 });
           if (ev.perfect) playSfx('perfect');
@@ -692,9 +718,12 @@ export class PlayScene extends Phaser.Scene {
 
   private onFail(ev: Extract<SimEvent, { type: 'fail' }> | null): void {
     const sim = this.sim!;
+    const endsRun = this.modeId === 'hardcore';
     this.state = 'failed';
-    saves.profile.activeRun = undefined;
-    saves.save();
+    if (endsRun) {
+      saves.profile.activeRun = undefined;
+      saves.save();
+    }
     if (ev) {
       const img = this.flying.get(ev.id);
       this.flying.delete(ev.id);
@@ -709,7 +738,13 @@ export class PlayScene extends Phaser.Scene {
     vibrate([40, 50, 80]);
     this.cameras.main.flash(160, 142, 47, 34, false);
     music.setIntensity(0);
-    this.time.delayedCall(780, () => this.finishRun(true));
+    if (endsRun) this.time.delayedCall(780, () => this.finishRun(true));
+    else this.time.delayedCall(950, () => {
+      if (this.state !== 'failed' || !this.spec) return;
+      const first = Math.min(...this.levelLog.keys());
+      const target = Math.max(first, this.spec.index - LEVELS_BACK_ON_MISS);
+      this.startLevel(target, true, target < this.spec.index ? t('retryLevel') : t('tryAgain'));
+    });
   }
 
   private finishRun(emit: boolean): void {
@@ -753,6 +788,8 @@ export class PlayScene extends Phaser.Scene {
       for (const img of target.detachStuck()) this.addDebris(img, 1.2);
       target.hideBody();
       this.burst(material.particle, material.colors, cx, cy, Math.round(PARTICLE_COUNT.break * (boss ? 1.8 : 1)), 0, 360);
+      this.burst('puff', ['#F4E6C9', material.colors[2] ?? '#F4E6C9', material.colors[1] ?? '#F4E6C9'], cx, cy, boss ? 18 : 10, 0, 360);
+      this.ring(cx, cy, 0xf4e6c9, boss ? 6 : 4.2, 6);
       playSfx(breakSfx(material.hit));
       if (boss) playSfx('bossDefeat');
       this.shake(boss ? 320 : 160, boss ? 0.014 : 0.007);
@@ -790,19 +827,55 @@ export class PlayScene extends Phaser.Scene {
     if (e) return e;
     const tint = Phaser.Display.Color.HexStringToColor(color).color;
     const gravity = kind === 'ember' || kind === 'star' ? -60 : kind === 'dust' ? 120 : 900;
-    e = this.add.particles(0, 0, this.tex.particle(kind), {
-      emitting: false,
-      lifespan: { min: 320, max: 700 },
-      speed: { min: 120, max: 420 },
-      scale: { start: kind === 'dust' ? 1.2 : 0.9, end: 0.2 },
-      alpha: { start: 1, end: 0 },
-      rotate: { min: 0, max: 360 },
-      gravityY: gravity,
-      tint,
-    });
+    e = kind === 'puff'
+      ? this.add.particles(0, 0, this.tex.particle(kind), {
+        emitting: false,
+        lifespan: { min: 420, max: 820 },
+        speed: { min: 25, max: 110 },
+        scale: { start: 1.6, end: 3.6 },
+        alpha: { start: 0.42, end: 0 },
+        gravityY: -40,
+        tint,
+      })
+      : this.add.particles(0, 0, this.tex.particle(kind), {
+        emitting: false,
+        lifespan: { min: 320, max: 700 },
+        speed: { min: 120, max: 420 },
+        scale: { start: kind === 'dust' ? 1.2 : 0.9, end: 0.2 },
+        alpha: { start: 1, end: 0 },
+        rotate: { min: 0, max: 360 },
+        gravityY: gravity,
+        tint,
+      });
     this.fxLayer.add(e);
     this.emitters.set(key, e);
     return e;
+  }
+
+  /** Expanding ring at an impact; drawn from a small reused pool so hits do not allocate. */
+  private ring(x: number, y: number, color: number, size: number, width = 4): void {
+    if (settings().effects === 'reduced') return;
+    let g = this.rings.find((r) => !r.visible);
+    if (!g) {
+      if (this.rings.length >= 8) return;
+      g = this.add.graphics();
+      this.fxLayer.add(g);
+      this.rings.push(g);
+    }
+    const ring = g;
+    ring.clear().lineStyle(width, color, 1).strokeCircle(0, 0, 40);
+    ring.setPosition(x, y).setScale(size * 0.3).setAlpha(0.85).setVisible(true);
+    this.tweens.add({ targets: ring, scale: size, alpha: 0, duration: 260, ease: 'Cubic.easeOut', onComplete: () => ring.setVisible(false) });
+  }
+
+  private streak(x: number, fromY: number, toY: number): void {
+    if (settings().effects === 'reduced') return;
+    const g = this.streakGfx ?? (this.streakGfx = this.add.graphics());
+    if (!g.parentContainer) this.flyLayer.addAt(g, 0);
+    this.tweens.killTweensOf(g);
+    g.clear().fillStyle(0xf4e6c9, 1).fillRect(x - 3, Math.min(fromY, toY), 6, Math.abs(toY - fromY));
+    g.setAlpha(0.16).setVisible(true);
+    this.tweens.add({ targets: g, alpha: 0, duration: 160, ease: 'Quad.easeOut', onComplete: () => g.setVisible(false) });
   }
 
   private burst(kind: string, colors: string[], x: number, y: number, count: number, dirDeg: number, spreadDeg: number): void {

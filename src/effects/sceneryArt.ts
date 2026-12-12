@@ -469,6 +469,15 @@ export function paintParticle(canvas: HTMLCanvasElement, kind: string): void {
       ctx.lineTo(3, 0);
       ctx.fill();
       break;
+    case 'puff': {
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 8);
+      grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+      grad.addColorStop(0.55, 'rgba(255,255,255,0.35)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(-8, -8, 16, 16);
+      break;
+    }
     default:
       ctx.beginPath();
       ctx.arc(0, 0, 4, 0, TAU);

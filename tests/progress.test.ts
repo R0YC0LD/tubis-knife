@@ -113,3 +113,40 @@ describe('economy', () => {
     for (const id of first) expect(second).not.toContain(id);
   });
 });
+
+describe('retry and continue', () => {
+  test('a retry puts score and coins back to the level start', () => {
+    const run = new RunState(MODES.endless, 1);
+    run.score = 500;
+    run.coins = 12;
+    run.startLevel({ index: 4, materialId: 'log' } as never);
+    run.score = 740;
+    run.coins = 19;
+    run.combo = 6;
+    run.rewindLevel();
+    expect(run.score).toBe(500);
+    expect(run.coins).toBe(12);
+    expect(run.combo).toBe(0);
+  });
+
+  test('a resumed run does not pay its banked coins twice', () => {
+    const p = freshProfile();
+    const run = new RunState(MODES.endless, 1);
+    run.coins = 40;
+    run.coinsBanked = 30;
+    const s = commitRun(p, run, 'endless', 5);
+    expect(p.coins).toBe(10 + s.achievementCoins);
+  });
+});
+
+test('records keep the peak after a miss sends the player back', () => {
+  const p = freshProfile();
+  const run = new RunState(MODES.endless, 1);
+  run.startLevel({ index: 9, materialId: 'log' } as never);
+  run.score = 900;
+  run.rewindTo(400, 0);
+  run.startLevel({ index: 6, materialId: 'log' } as never);
+  const s = commitRun(p, run, 'endless', 30);
+  expect(s.score).toBe(900);
+  expect(p.best.endless).toMatchObject({ score: 900, level: 9 });
+});

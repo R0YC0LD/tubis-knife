@@ -6,7 +6,7 @@ Bu belgede iki ayrı şey var: kodla yapılan simülasyon ölçümleri ve bir ta
 
 `npm run simulate`, 8 farklı moddan 200 tur × 500 bölüm üretir ve her bölümü doğrulayıcı botla oynar.
 
-12 Aralık 2026 sonucu (Windows 11, Node 24):
+12 Aralık 2026 sonucu (Windows 11, Node 24). Bu tablo zorluk yumuşatılmadan önceki ayarlarla alındı (hız sınırı 4.1 rad/s, pencere 0.085 s); yeni ayarlarla (3.4 rad/s, 0.12 s) 100 000 bölümlük çalıştırmanın sonucu henüz buraya işlenmedi.
 
 | Ölçü | Değer |
 | --- | --- |

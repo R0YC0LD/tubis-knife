@@ -1,6 +1,6 @@
 # Tubis Knife
 
-Tarayıcıda oynanan, sonsuz bölümlü bıçak atma oyunu. Ortada dönen hedefe dokunarak, tıklayarak ya da Space ile bıçak fırlatırsın; başka bir bıçağa veya engele çarparsan tur biter. Bölümler her turda tohumdan yeniden üretilir ve her biri yayına çıkmadan önce bir bot tarafından oynanıp geçilebilir olduğu doğrulanır.
+Tarayıcıda oynanan, sonsuz bölümlü bıçak atma oyunu. Ortada dönen hedefe dokunarak, tıklayarak ya da Space ile bıçak fırlatırsın. Başka bir bıçağa veya engele çarparsan 3 bölüm geri dönersin; puanın o bölümün başındaki değere iner, ulaştığın en yüksek puan rekor olarak kalır. Zorlu modda tek hata turu bitirir. Bölümler her turda tohumdan yeniden üretilir ve her biri yayına çıkmadan önce bir bot tarafından oynanıp geçilebilir olduğu doğrulanır.
 
 Oyun: https://r0yc0ld.github.io/tubis-knife/
 

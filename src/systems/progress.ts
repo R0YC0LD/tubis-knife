@@ -55,18 +55,21 @@ export function commitRun(p: Profile, run: RunState, mode: ModeId, seconds: numb
   s.bestCombo = Math.max(s.bestCombo, run.bestCombo);
   s.playSeconds += Math.round(seconds);
   if (mode === 'daily') s.dailyPlayed++;
-  p.coins += run.coins;
-  p.totalCoins += run.coins;
+  const earned = Math.max(0, run.coins - run.coinsBanked);
+  p.coins += earned;
+  p.totalCoins += earned;
   for (const id of run.materialsSeen) if (!p.materialsSeen.includes(id)) p.materialsSeen.push(id);
   for (const id of run.bossesDefeated) p.bosses[id] = (p.bosses[id] ?? 0) + 1;
   for (const id of run.eventsCompleted) p.events[id] = (p.events[id] ?? 0) + 1;
 
-  const entry: RecordEntry = { score: run.score, level: run.level, date: today() };
+  const score = Math.max(run.score, run.peakScore);
+  const level = Math.max(run.level, run.peakLevel);
+  const entry: RecordEntry = { score, level, date: today() };
   const prev = p.best[mode];
-  const newRecord = mode !== 'practice' && run.score > 0 && (!prev || run.score > prev.score);
+  const newRecord = mode !== 'practice' && score > 0 && (!prev || score > prev.score);
   if (mode !== 'practice') {
-    if (!prev || run.score > prev.score || run.level > prev.level) {
-      p.best[mode] = { score: Math.max(run.score, prev?.score ?? 0), level: Math.max(run.level, prev?.level ?? 0), date: entry.date };
+    if (!prev || score > prev.score || level > prev.level) {
+      p.best[mode] = { score: Math.max(score, prev?.score ?? 0), level: Math.max(level, prev?.level ?? 0), date: entry.date };
     }
     const list = [...(p.records[mode] ?? []), entry].sort((a, b) => b.score - a.score).slice(0, 10);
     p.records[mode] = list;
@@ -79,8 +82,8 @@ export function commitRun(p: Profile, run: RunState, mode: ModeId, seconds: numb
   const achievements = checkAchievements(p);
   return {
     mode,
-    level: run.level,
-    score: run.score,
+    level,
+    score,
     coins: run.coins,
     bestCombo: run.bestCombo,
     perfects: run.perfects,

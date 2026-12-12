@@ -64,7 +64,7 @@ const FEATURED: { key: string; material: string; behavior: BehaviorId; mechanics
 ];
 
 export function difficultyAt(n: number, rules: ModeRules): { d: number; rest: boolean } {
-  const raw = 1 + 2.4 * Math.log(1 + (n - 1) / 7) + 0.55 * Math.sin((TAU * n) / 11);
+  const raw = 1 + 1.7 * Math.log(1 + (n - 1) / 10) + 0.4 * Math.sin((TAU * n) / 11);
   const rest = rules.rests && n > 5 && n % 5 === 1;
   let d = raw * rules.difficultyScale + rules.difficultyOffset;
   if (rest) d *= 0.65;

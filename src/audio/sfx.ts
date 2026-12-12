@@ -37,10 +37,16 @@ export function playSfx(id: SfxId, opts: { pitch?: number; gain?: number; step?:
   if ((lastPlayed[id] ?? -1) > now - 0.015) return;
   lastPlayed[id] = now;
   const e = engine;
-  const o = e.sfxBus;
+  const hit = id.startsWith('hit') || id.startsWith('break') || id === 'clash' || id.endsWith('Bounce');
+  const o = e.voice(hit ? (Math.random() - 0.5) * 0.3 : 0);
   const t = now + 0.002;
   const p = (opts.pitch ?? 1) * vary(0.04);
   const g = opts.gain ?? 1;
+  if (id.startsWith('hit')) {
+    // Shared body under every material: a low thump for weight and a tiny click for the tip.
+    e.osc(o, t, 'sine', 78 * p, 0.26 * g, 0.002, 0.15, { to: 44 });
+    e.noiseBurst(o, t, 0.07 * g, 0.0005, 0.012, { type: 'highpass', freq: 6500 });
+  }
   switch (id) {
     case 'throw':
       e.noiseBurst(o, t, 0.22 * g, 0.01, 0.12, { type: 'bandpass', freq: 1400 * p, to: 4200 * p, q: 1.4 });

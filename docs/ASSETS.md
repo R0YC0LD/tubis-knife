@@ -19,7 +19,7 @@ Görev tanımı görseller ve müzik için Brave'in yapay zekâ araçlarının d
 
 | Ne | Nasıl | Dosya |
 | --- | --- | --- |
-| Yaklaşık 50 ses efekti | Web Audio osilatör, gürültü ve zarf sentezi, her çalışta küçük perde sapması | `src/audio/sfx.ts` |
+| 51 ses efekti | Web Audio osilatör, gürültü ve zarf sentezi, her çalışta küçük perde sapması, kodla üretilmiş oda yankısı | `src/audio/sfx.ts` |
 | 11 müzik parçası (menü, normal, sakin, yoğun, boss, altın, gizem, zen, hız, oyun sonu, rekor) | 112 BPM adım sıralayıcı, katmanlar (davul, bas, armoni, melodi, parıltı) oyun yoğunluğuna göre açılıp kapanır, parçalar arası geçiş yumuşak | `src/audio/music.ts` |
 
 ## Yazı tipleri

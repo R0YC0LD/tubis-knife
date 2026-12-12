@@ -11,9 +11,9 @@ export const RING_OFFSET = 46;
 export const SIM_DT = 1 / 240;
 export const THROW_COOLDOWN = 0.075;
 /** Angular speed ceiling in rad/s. Keeps every gap reachable by a human. */
-export const MAX_OMEGA = 4.1;
+export const MAX_OMEGA = 3.4;
 /** Smallest timing window (seconds) the generator is allowed to leave the player. */
-export const MIN_WINDOW = 0.085;
+export const MIN_WINDOW = 0.12;
 export const COMBO_TIMEOUT = 1.7;
 export const OVERDRIVE_DURATION = 7;
 export const FOCUS_DURATION = 1.6;

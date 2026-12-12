@@ -19,7 +19,7 @@ export interface ModeRules {
 const base: Omit<ModeRules, 'id'> = {
   difficultyScale: 1,
   difficultyOffset: 0,
-  difficultyCap: 8.5,
+  difficultyCap: 6.5,
   rests: true,
   events: true,
   bossEvery: 5,

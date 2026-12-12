@@ -35,7 +35,7 @@ test('menu loads under the base path without errors', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('a run starts, throws register and the run can end', async ({ page }) => {
+test('a run starts, throws register and a miss steps back up to 3 levels', async ({ page }) => {
   const errors = await boot(page);
   await page.getByTestId('play').click();
   await expect.poll(async () => (await scene(page)).state, { timeout: 5000 }).toBe('playing');
@@ -47,16 +47,37 @@ test('a run starts, throws register and the run can end', async ({ page }) => {
   }
   expect((await scene(page)).run!.knivesThrown).toBeGreaterThanOrEqual(3);
 
+  const level = (await scene(page)).spec!.index;
   for (let i = 0; i < 60; i++) {
+    if ((await scene(page)).state === 'failed') break;
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(40);
+  }
+  expect((await scene(page)).state).toBe('failed');
+  await expect.poll(async () => (await scene(page)).state, { timeout: 5000 }).toBe('playing');
+  expect((await scene(page)).spec!.index).toBe(Math.max(1, level - 3));
+  await expect(page.getByTestId('gameover')).toHaveCount(0);
+
+  await page.keyboard.press('KeyP');
+  await page.getByTestId('quit').click();
+  await expect(page.getByTestId('continue')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('hardcore ends the run on a miss', async ({ page }) => {
+  await boot(page);
+  await page.getByTestId('modes').click();
+  await page.getByTestId('mode-hardcore').click();
+  await expect.poll(async () => (await scene(page)).state, { timeout: 5000 }).toBe('playing');
+  for (let i = 0; i < 80; i++) {
     const s = await scene(page);
     if (s.state === 'failed' || s.state === 'over') break;
     await page.keyboard.press('Space');
-    await page.waitForTimeout(40);
+    await page.waitForTimeout(30);
   }
   await expect(page.getByTestId('gameover')).toBeVisible({ timeout: 8000 });
   await page.getByTestId('over-menu').click();
   await expect(page.getByTestId('menu')).toBeVisible();
-  expect(errors).toEqual([]);
 });
 
 test('pause and resume', async ({ page }) => {

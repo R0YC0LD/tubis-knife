@@ -21,10 +21,14 @@ Son güncelleme: 12 Aralık 2026
 - 24 malzeme, her biri kendi rengi, vuruş sesi, parçacığı ve kırılma biçimiyle.
 - 60 bıçak, 6 nadirlik, canlı mağaza önizlemesi. 59 başarım, bazıları özel bıçak verir.
 - 7 mod, modlara ayrı rekor listesi, günlük meydan okuma (herkese aynı tohum).
-- Devam etme kuralı: aktif tur bölüm başında kaydedilir, yarıda kalan bölüm baştan oynanır.
+- Kaçırınca tur bitmez, 3 bölüm geri gidilir (Zorlu mod hariç). Puan ve altın o bölümün başındaki değere döner, böylece aynı bölümleri tekrar oynayarak altın kasılamaz; rekorlar ulaşılan en yüksek puan ve seviyeyi sayar.
+- Devam etme kuralı: aktif tur bölüm başında kaydedilir, yarıda kalan bölüm baştan oynanır. Menüye çıkınca rekorlar işlenir, Devam et aynı bölümden sürdürür.
+- Zorluk 12 Aralık'ta yumuşatıldı: eğri daha yavaş yükselir, dönüş hızı en çok 3.4 rad/s, bot en az 0.12 s'lik atış penceresi bekler.
 
 **Ses ve görüntü**
 - Kodla çizilen tüm dokular, kodla sentezlenen 51 efekt ve 11 müzik parçası. Ayrıntı: [ASSETS.md](ASSETS.md).
+- Ses zinciri: kodla üretilen oda yankısı, sıkıştırıcı ve sınırlayıcı, efektlerde hafif stereo konum, her vuruşun altında ortak gövde sesi, sert dalgalarda alçak geçiren süzgeç.
+- Görsel: vuruşta toz bulutu ve genişleyen halka (Perfect'te altın), atışta iz, kırılmada şok dalgası.
 - Vuruşta duraksama, sarsıntı, yakınlaşma, parçacık; ayarlardan kapatılabilir. `prefers-reduced-motion` desteklenir.
 
 **Arayüz**
@@ -46,7 +50,7 @@ Son güncelleme: 12 Aralık 2026
 | `tests/save.test.ts` | boş başlangıç, gidiş-dönüş, yedekten kurtarma, göç, hatalı değer temizliği, dışa/içe aktarma | geçti |
 | `tests/progress.test.ts` | içerik sayıları, kimlik tekilliği, dil anahtarları ve yer tutucular, fiyatlar, satın alma, rekor, başarım | geçti |
 | `tests/simulation.test.ts` | 4 000 bölüm (CI), `npm run simulate` ile 100 000 bölüm | bkz. [PERFORMANCE.md](PERFORMANCE.md) |
-| `e2e/game.spec.ts` | telefon ve masaüstü: `/tubis-knife/` altında açılış, tur, atış, oyun sonu, duraklatma, mağaza, dil ve yeniden yükleme, ekranlar, çevrimdışı | 14/14 geçti (Edge) |
+| `e2e/game.spec.ts` | telefon ve masaüstü: `/tubis-knife/` altında açılış, tur, atış, kaçırınca geri dönüş, menüye çıkıp devam, Zorlu modda oyun sonu, duraklatma, mağaza, dil ve yeniden yükleme, ekranlar, çevrimdışı | 16/16 geçti (Edge) |
 
 Testlerin yazılması sırasında bulunan hata: kare sınırına düşen atış bir simülasyon adımı erken işleniyordu, bu da kare hızına göre farklı sonuç veriyordu. Düzeltildi. 100 000 bölümlük simülasyon ise art arda aynı bölümün gelebildiğini gösterdi; o da düzeltildi.
 

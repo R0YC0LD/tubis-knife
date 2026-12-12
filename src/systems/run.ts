@@ -37,6 +37,11 @@ export class RunState {
   mechanicsCleared = new Set<string>();
   levelScoreStart = 0;
   levelCoinsStart = 0;
+  /** Coins already paid to the profile before this run was resumed. */
+  coinsBanked = 0;
+  /** Highest score and level reached, kept when a miss sends the player back. */
+  peakScore = 0;
+  peakLevel = 1;
 
   constructor(readonly rules: ModeRules, readonly seed: number) {
     this.focusCharges = rules.focusCharges;
@@ -52,6 +57,22 @@ export class RunState {
     this.materialsSeen.add(spec.materialId);
     this.levelScoreStart = this.score;
     this.levelCoinsStart = this.coins;
+  }
+
+  /** Puts score and coins back to where they were when the level began, for a retry. */
+  rewindLevel(): void {
+    this.rewindTo(this.levelScoreStart, this.levelCoinsStart);
+  }
+
+  rewindTo(score: number, coins: number): void {
+    this.peakScore = Math.max(this.peakScore, this.score);
+    this.peakLevel = Math.max(this.peakLevel, this.level);
+    this.score = score;
+    this.coins = coins;
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.overdrive = 0;
+    this.overdriveLeft = 0;
   }
 
   tick(dt: number): void {
