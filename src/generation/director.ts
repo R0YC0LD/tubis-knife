@@ -173,7 +173,9 @@ export class GameDirector {
   private pickBehavior(n: number, rng: Rng, material: MaterialDef, budget: number): BehaviorId {
     const pool = BEHAVIORS.filter((b) => BEHAVIOR_UNLOCK[b] <= n && BEHAVIOR_COST[b] <= Math.max(0.3, budget));
     const recent = this.recentBehaviors.slice(-3);
+    const repeatsLast = (b: BehaviorId) => pool.length > 1 && b === this.recentBehaviors.at(-1) && material.id === this.recentMaterials.at(-1);
     return rng.weighted(pool.length ? pool : (['steady'] as BehaviorId[]), (b) => {
+      if (repeatsLast(b)) return 0;
       if (recent.includes(b)) return 0.05;
       let w = material.behaviors.includes(b) ? 4 : 1;
       if (BEHAVIOR_UNLOCK[b] > n - 6 && BEHAVIOR_UNLOCK[b] <= n) w += 3;
@@ -206,7 +208,7 @@ export class GameDirector {
   }
 
   private makeNormal(n: number, rng: Rng, d: number, rest: boolean, event: EventDef | undefined, attempt: number): LevelSpec {
-    let material = this.pickMaterial(n, rng);
+    let material = event?.material ? MATERIAL_BY_ID[event.material] : this.pickMaterial(n, rng);
     let budget = Math.max(0, d - 1.4) * 0.85 * (attempt > 3 ? 0.6 : 1);
     let behavior: BehaviorId;
     let mechanics: MechanicId[];
@@ -227,7 +229,6 @@ export class GameDirector {
     }
 
     if (event) {
-      if (event.material) material = MATERIAL_BY_ID[event.material];
       if (event.behavior && BEHAVIOR_UNLOCK[event.behavior] <= n + 10) behavior = event.behavior;
       for (const m of event.mechanics ?? []) if (compatible(mechanics, m)) mechanics.push(m);
     }

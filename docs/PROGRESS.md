@@ -48,10 +48,9 @@ Son güncelleme: 12 Aralık 2026
 | `tests/simulation.test.ts` | 4 000 bölüm (CI), `npm run simulate` ile 100 000 bölüm | bkz. [PERFORMANCE.md](PERFORMANCE.md) |
 | `e2e/game.spec.ts` | telefon ve masaüstü: `/tubis-knife/` altında açılış, tur, atış, oyun sonu, duraklatma, mağaza, dil ve yeniden yükleme, ekranlar, çevrimdışı | 14/14 geçti (Edge) |
 
-Testlerin yazılması sırasında bulunan hata: kare sınırına düşen atış bir simülasyon adımı erken işleniyordu, bu da kare hızına göre farklı sonuç veriyordu. Düzeltildi.
+Testlerin yazılması sırasında bulunan hata: kare sınırına düşen atış bir simülasyon adımı erken işleniyordu, bu da kare hızına göre farklı sonuç veriyordu. Düzeltildi. 100 000 bölümlük simülasyon ise art arda aynı bölümün gelebildiğini gösterdi; o da düzeltildi.
 
 ## Açık kalanlar
 
-- 100 000 bölümlük simülasyonda 4 kez art arda birebir aynı bölüm (malzeme, dönüş, mekanik) geldi. Hepsi geçilebilir, ama yönetmen bunu engellemeli.
 - 90 ve 120 Hz ekranda ve telefonda ölçüm yapılmadı (144 Hz geliştirme bilgisayarında ölçüldü). Bkz. [PERFORMANCE.md](PERFORMANCE.md).
 - Fiziksel telefonda dokunma gecikmesi ve titreşim denenmedi; yalnızca tarayıcı öykünmesinde denendi.

@@ -16,7 +16,9 @@ Bu belgede iki ayrı şey var: kodla yapılan simülasyon ölçümleri ve bir ta
 | En hızlı dönüş | 4.10 rad/s (sınır 4.1) |
 | Görülen davranış / malzeme / boss / olay | 24 / 24 / 12 / 15 |
 | Süre | 289 s, bölüm başına 2.9 ms (üretim + doğrulama) |
-| Art arda birebir aynı bölüm | 4 (100 000 içinde, düzeltilecek) |
+| Art arda birebir aynı bölüm | 4 |
+
+Bu ilk çalıştırma, art arda 4 kez birebir aynı bölüm buldu. Neden: olayın zorladığı malzeme, dönüş seçildikten sonra uygulanıyordu; seviye 2'de tek malzeme açık olduğunda aynı dönüş yeniden seçilebiliyordu. Düzeltmeden sonra 100 000 bölüm yeniden çalıştırıldı ve testin bütün koşulları geçti: geçilemeyen bölüm 0, art arda aynı bölüm 0, pencere ve hız sınırları korundu.
 
 Kare hızı bağımsızlığı `tests/sim.test.ts` içinde denenir: aynı 40 bölüm aynı atış zamanlarıyla 240, 60, 90, 120 ve 144 karelik dilimlerle oynatılır; saplanan bıçak açıları ve sonuç birebir aynı çıkmak zorundadır. Bu test geçiyor. Bu, oyun mantığının kare hızından etkilenmediğini gösterir; bir ekranın o hızda çizebildiğini göstermez.
 
